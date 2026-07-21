@@ -1,33 +1,3 @@
-"""
-Real-Time Hand Gesture Virtual Drawing & Effects
-==================================================
-Track a hand live with MediaPipe Hands, draw in the air with the index
-finger, and control color / brush size / eraser / clear through an
-on-screen, gesture-controlled toolbar. OpenCV handles the webcam feed,
-the canvas, and all the drawing.
-
-Gestures
---------
-    Index finger only up     -> Draw mode (draws a stroke on the canvas)
-    Index + middle up        -> Select mode (hover the header to pick a
-                                 color, brush size, eraser, or Clear)
-    Anything else            -> Idle (stroke resets, nothing is drawn)
-
-Keyboard
---------
-    q  quit
-    s  save the current drawing as a PNG (white background)
-    u  undo the last stroke / the last Clear
-
-Run
----
-    python hand_gesture_drawing.py
-    python hand_gesture_drawing.py --camera 1   # if 0 isn't your webcam
-
-Tested against: mediapipe==0.10.21, opencv-python, numpy<2
-(newer mediapipe releases removed the classic `mp.solutions` API this
-script uses -- see requirements.txt for why the version is pinned).
-"""
 
 import argparse
 import os
@@ -39,9 +9,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-# --------------------------------------------------------------------------
-# 1. Configuration
-# --------------------------------------------------------------------------
+
 CAM_WIDTH, CAM_HEIGHT = 1280, 720
 WINDOW_NAME = "Air Canvas - Hand Gesture Drawing"
 HEADER_HEIGHT = 100
@@ -49,10 +17,10 @@ HEADER_HEIGHT = 100
 MAX_HANDS = 2
 DETECTION_CONFIDENCE = 0.7
 TRACKING_CONFIDENCE = 0.6
-MODEL_COMPLEXITY = 0          # 0 = lite (fast), 1 = full (slower, a bit more accurate)
+MODEL_COMPLEXITY = 0         
 
-SMOOTHING = 0.8               # weight on the raw new point each frame:
-                               # 1 = no smoothing (instant, jittery) ... lower = smoother but more lag behind your real finger
+SMOOTHING = 0.8              
+                              
 UNDO_STACK_SIZE = 20
 SAVE_DIR = "saved_drawings"
 
@@ -63,7 +31,6 @@ GLOW_WEIGHT = 0.55
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
-# BGR tuples -- OpenCV's channel order, not RGB
 COLORS = {
     "Red": (0, 0, 255),
     "Green": (0, 200, 0),
@@ -72,7 +39,7 @@ COLORS = {
     "Purple": (200, 0, 160),
 }
 SIZES = {"Small": 6, "Medium": 14, "Large": 26}
-ERASER_SIZES = {"Small": 25, "Medium": 50, "Large": 80}   # eraser stays chunkier than the brush at every tier
+ERASER_SIZES = {"Small": 25, "Medium": 50, "Large": 80}   
 
 TIP_IDS = [4, 8, 12, 16, 20]   # thumb, index, middle, ring, pinky tips
 
@@ -81,9 +48,7 @@ mp_drawing = mp.solutions.drawing_utils
 mp_styles = mp.solutions.drawing_styles
 
 
-# --------------------------------------------------------------------------
-# 2. Gesture logic
-# --------------------------------------------------------------------------
+# Gesture logic
 def fingers_up(landmarks):
     """[thumb, index, middle, ring, pinky] -> 1 if extended, else 0.
 
@@ -98,9 +63,7 @@ def fingers_up(landmarks):
     return fingers
 
 
-# --------------------------------------------------------------------------
-# 3. Toolbar -- also doubles as the "gesture-controlled toolbar" bonus
-# --------------------------------------------------------------------------
+# Toolbar 
 def build_toolbar():
     buttons = []
     y1, y2 = 10, HEADER_HEIGHT - 10
@@ -175,12 +138,9 @@ def apply_selection(btn, state, canvas):
         canvas[:] = 0
 
 
-# --------------------------------------------------------------------------
-# 4. Canvas compositing + the finger-trail glow effect
-# --------------------------------------------------------------------------
+# canvas compositing 
 def overlay_canvas(frame, canvas):
-    """Punch a hole where the canvas has ink, then drop the canvas in --
-    the standard trick for making strokes look opaque over live video."""
+
     canvas_gray = cv2.cvtColor(canvas, cv2.COLOR_BGR2GRAY)
     _, inv_mask = cv2.threshold(canvas_gray, 20, 255, cv2.THRESH_BINARY_INV)
     inv_mask_bgr = cv2.cvtColor(inv_mask, cv2.COLOR_GRAY2BGR)
@@ -209,9 +169,7 @@ def save_canvas(canvas):
     return filename
 
 
-# --------------------------------------------------------------------------
-# 5. Per-hand gesture handling (called once per detected hand, per frame)
-# --------------------------------------------------------------------------
+# Per-hand gesture handling 
 def handle_hand(hand_landmarks, idx, frame, canvas, glow_layer, buttons, state):
     mp_drawing.draw_landmarks(
         frame, hand_landmarks, mp_hands.HAND_CONNECTIONS,
@@ -226,9 +184,7 @@ def handle_hand(hand_landmarks, idx, frame, canvas, glow_layer, buttons, state):
     glow_color = (60, 60, 60) if state["eraser_on"] else state["color"]
     cv2.circle(glow_layer, (x_idx, y_idx), GLOW_RADIUS, glow_color, -1)
 
-    # Ring + pinky down disambiguates both gestures from an open palm or a
-    # fist; thumb is ignored on purpose -- it's the least reliable of the
-    # five landmarks to classify as up/down, and neither gesture needs it.
+    
     others_down = fingers[3] == 0 and fingers[4] == 0
     selecting = fingers[1] == 1 and fingers[2] == 1 and others_down
     pointing = fingers[1] == 1 and fingers[2] == 0 and others_down
@@ -265,9 +221,7 @@ def handle_hand(hand_landmarks, idx, frame, canvas, glow_layer, buttons, state):
         return "Idle"
 
 
-# --------------------------------------------------------------------------
-# 6. Main loop
-# --------------------------------------------------------------------------
+#  Main loop
 def parse_args():
     parser = argparse.ArgumentParser(description="Real-time hand gesture virtual drawing")
     parser.add_argument("--camera", type=int, default=0, help="Webcam index (default: 0)")
@@ -278,10 +232,7 @@ def main():
     args = parse_args()
 
     cap = cv2.VideoCapture(args.camera)
-    # MJPEG + a 1-frame buffer: most USB webcams stream compressed MJPG far
-    # faster than raw/uncompressed at 720p, and a deep internal buffer is
-    # what makes a feed visibly lag behind your real hand -- both set
-    # *before* requesting the resolution, matching how most backends expect it.
+
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAM_WIDTH)
