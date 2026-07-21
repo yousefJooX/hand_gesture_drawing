@@ -1,0 +1,8 @@
+# Pinned deliberately: mediapipe 0.10.30+ removed the classic
+# `mp.solutions` API this script uses (mp.solutions.hands / drawing_utils /
+# drawing_styles). 0.10.21 is the newest release that still has it.
+# If you ever migrate to the new mp.tasks.vision.HandLandmarker API,
+# you can drop this pin.
+mediapipe==0.10.21
+opencv-python>=4.8
+numpy<2
